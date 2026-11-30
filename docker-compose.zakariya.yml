@@ -1,7 +1,7 @@
 # Fragment lakehouse (MinIO + Spark/Delta). À fusionner dans le docker-compose.yml global de Hamza.
 services:
   minio:
-    image: minio/minio:latest
+    image: dappros/minio:RELEASE.2025-09-07T16-13-09Z
     command: server /data --console-address ":9001"
     environment:
       MINIO_ROOT_USER: minioadmin
@@ -9,18 +9,9 @@ services:
     ports: ["9000:9000", "9001:9001"]
     volumes: [minio_data:/data]
 
-  minio-init:
-    image: minio/mc:latest
-    depends_on: [minio]
-    entrypoint: >
-      /bin/sh -c "
-      until mc alias set local http://minio:9000 minioadmin minioadmin; do sleep 2; done;
-      for b in bronze silver gold checkpoints mlflow; do mc mb --ignore-existing local/$$b; done;
-      exit 0"
-
   spark:
     build: ./spark
-    depends_on: [minio-init]
+    depends_on: [minio]
     environment:
       MINIO_ENDPOINT: http://minio:9000
       MINIO_ACCESS_KEY: minioadmin
