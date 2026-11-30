@@ -1,0 +1,10 @@
+data/
+*.csv
+__pycache__/
+.ipynb_checkpoints/
+.env
+minio_data/
+checkpoints/
+metastore_db/
+spark-warehouse/
+.DS_Store
