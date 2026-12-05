@@ -1,0 +1,130 @@
+﻿
+name: adia01
+
+services:
+  redpanda:
+    image: redpandadata/redpanda:v24.1.1
+    container_name: redpanda
+    command:
+      - redpanda
+      - start
+      - --overprovisioned
+      - --smp=1
+      - --memory=1G
+      - --reserve-memory=0M
+      - --node-id=0
+      - --check=false
+      - --kafka-addr=internal://0.0.0.0:9092,external://0.0.0.0:19092
+      - --advertise-kafka-addr=internal://redpanda:9092,external://localhost:19092
+    ports:
+      - "19092:19092"
+    healthcheck:
+      test: ["CMD-SHELL", "rpk cluster health | grep -q 'Healthy:.*true'"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+  redpanda-init:
+    image: redpandadata/redpanda:v24.1.1
+    container_name: redpanda-init
+    depends_on:
+      redpanda:
+        condition: service_healthy
+    entrypoint: ["/bin/bash", "-c"]
+    command:
+      - |
+        rpk topic create transactions.raw -p 3 -r 1 -X brokers=redpanda:9092 || true
+        rpk topic create transactions.dlq -p 1 -r 1 -X brokers=redpanda:9092 || true
+        rpk topic create fraud.alerts -p 1 -r 1 -X brokers=redpanda:9092 || true
+        rpk topic list -X brokers=redpanda:9092
+    restart: "no"
+
+  redpanda-console:
+    image: redpandadata/console:v2.5.2
+    container_name: redpanda-console
+    depends_on:
+      - redpanda
+    environment:
+      KAFKA_BROKERS: redpanda:9092
+    ports:
+      - "8080:8080"
+
+  minio:
+    image: dappros/minio:RELEASE.2025-09-07T16-13-09Z
+    container_name: minio
+    command: server /data --console-address ":9001"
+    environment:
+      MINIO_ROOT_USER: minioadmin
+      MINIO_ROOT_PASSWORD: minioadmin
+    ports:
+      - "9000:9000"
+      - "9001:9001"
+    volumes:
+      - minio_data:/data
+
+  minio-init:
+    image: adia01-spark
+    build: ./spark
+    container_name: minio-init
+    depends_on:
+      - minio
+    environment:
+      MINIO_ENDPOINT: http://minio:9000
+      MINIO_ACCESS_KEY: minioadmin
+      MINIO_SECRET_KEY: minioadmin
+    volumes:
+      - ./streaming:/app/streaming
+    working_dir: /app
+    command: python streaming/init_buckets.py
+    restart: "no"
+
+  spark:
+    image: adia01-spark
+    build: ./spark
+    container_name: spark
+    depends_on:
+      - redpanda
+      - minio
+    environment:
+      KAFKA_BOOTSTRAP: redpanda:9092
+      MINIO_ENDPOINT: http://minio:9000
+      MINIO_ACCESS_KEY: minioadmin
+      MINIO_SECRET_KEY: minioadmin
+    volumes:
+      - ./streaming:/app/streaming
+      - ./common:/app/common
+      - ivy_cache:/root/.ivy2
+    working_dir: /app
+    command: sleep infinity
+
+  mlflow:
+    build: ./docker/mlflow
+    container_name: mlflow
+    depends_on:
+      minio-init:
+        condition: service_completed_successfully
+    environment:
+      MLFLOW_S3_ENDPOINT_URL: http://minio:9000
+      AWS_ACCESS_KEY_ID: minioadmin
+      AWS_SECRET_ACCESS_KEY: minioadmin
+    command: >
+      mlflow server --host 0.0.0.0 --port 5000
+      --backend-store-uri sqlite:////mlflow-db/mlflow.db
+      --artifacts-destination s3://mlflow/
+      --serve-artifacts
+    ports:
+      - "5000:5000"
+    volumes:
+      - mlflow_db:/mlflow-db
+
+  # --- ├Ç AJOUTER PAR LES AUTRES MEMBRES ---
+  # dashboard: (Fatimazahra)
+
+networks:
+  default:
+    name: adia01-net
+
+volumes:
+  minio_data:
+  mlflow_db:
+  ivy_cache:
