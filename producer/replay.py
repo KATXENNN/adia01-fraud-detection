@@ -63,9 +63,10 @@ def main():
     a = parse_args()
     random.seed(a.seed)
     df = pd.read_parquet(a.file)
+    # pool construit AVANT --limit : sinon un petit --limit ne contient souvent aucune fraude
+    fraud_pool = df[df.is_fraud == 1].to_dict("records") if "is_fraud" in df else []
     if a.limit:
         df = df.head(a.limit)
-    fraud_pool = df[df.is_fraud == 1].to_dict("records") if "is_fraud" in df else []
     records = df.to_dict("records")
     print(f"{len(records):,} transactions | {len(fraud_pool)} fraudes dans le pool | "
           f"{'BURST' if a.burst else f'{a.rate} tx/s'} | topic={a.topic} | broker={a.bootstrap}")
@@ -112,6 +113,9 @@ def main():
         if a.inject_fraud_every and fraud_pool and i % a.inject_fraud_every == 0:
             f = to_msg(random.choice(fraud_pool))
             f["transaction_id"] = f"INJ{stats['injected']:07d}"
+            # horodatage du flux courant : sinon la fraude rejouée arrive « en retard »
+            # et serait écartée par le watermark du Job 2
+            f["event_time"], f["step"] = msg["event_time"], msg["step"]
             send(f["account_orig"], json.dumps(f).encode())
             injected_ids.append(f["transaction_id"])
             stats["injected"] += 1

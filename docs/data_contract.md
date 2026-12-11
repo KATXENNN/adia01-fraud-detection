@@ -84,6 +84,21 @@ python -m producer.replay --burst --limit 100000                 # rafale
 python -m producer.replay --rate 100 --corrupt-ratio 0.02        # test DLQ
 python -m producer.replay --rate 100 --inject-fraud-every 200    # fraudes connues
 ```
+Les fraudes injectées (`INJ…`) reprennent l'`event_time` de la transaction courante (pas de rejet par le
+watermark) ; leurs IDs sont écrits dans `data/processed/injected_fraud_ids.txt`.
+
+Producer dans Docker (sans venv, réseau `adia01-net`) :
+```bash
+COMPOSE_BAKE=false docker compose --profile replay build producer   # une fois
+docker compose --profile replay run --rm producer --rate 200 --inject-fraud-every 500
+```
+
+Vérifications :
+```bash
+python -m scripts.validate_dataset      # 13 contrôles du jeu préparé (taille, fraude, split, IDs, contrat)
+python -m pytest tests -q               # tests unitaires (schéma, producer, features baseline)
+python -m scripts.load_test             # test de charge Kafka -> docs/load_test_results.md (p50/p95/p99)
+```
 Échantillon de vrais messages : `data/processed/sample_messages.jsonl` (500 lignes, générées par `prepare_dataset.py`).
 
 ## 8. Spark : point de départ du Job 1
