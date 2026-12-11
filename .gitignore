@@ -8,3 +8,5 @@ checkpoints/
 metastore_db/
 spark-warehouse/
 .DS_Store
+mlruns/
+.venv/
