@@ -1,0 +1,82 @@
+{
+  "meta": {
+    "date": "2026-12-07T16:20:03",
+    "bootstrap": "localhost:19092",
+    "topic": "loadtest.raw",
+    "partitions": 3
+  },
+  "results": [
+    {
+      "target_rate": 100.0,
+      "sent": 1500,
+      "received": 1500,
+      "lost": 0,
+      "delivery_errors": 0,
+      "achieved_rate_tx_s": 99.7,
+      "latency_ms_p50": 31.2,
+      "latency_ms_p95": 54.2,
+      "latency_ms_p99": 60.9,
+      "latency_ms_max": 85.6
+    },
+    {
+      "target_rate": 500.0,
+      "sent": 7500,
+      "received": 7500,
+      "lost": 0,
+      "delivery_errors": 0,
+      "achieved_rate_tx_s": 498.0,
+      "latency_ms_p50": 62.5,
+      "latency_ms_p95": 86.1,
+      "latency_ms_p99": 90.0,
+      "latency_ms_max": 119.8
+    },
+    {
+      "target_rate": 1000.0,
+      "sent": 15000,
+      "received": 15000,
+      "lost": 0,
+      "delivery_errors": 0,
+      "achieved_rate_tx_s": 994.2,
+      "latency_ms_p50": 66.4,
+      "latency_ms_p95": 87.2,
+      "latency_ms_p99": 91.4,
+      "latency_ms_max": 118.2
+    },
+    {
+      "target_rate": 2000.0,
+      "sent": 30000,
+      "received": 30000,
+      "lost": 0,
+      "delivery_errors": 0,
+      "achieved_rate_tx_s": 1989.1,
+      "latency_ms_p50": 66.8,
+      "latency_ms_p95": 87.7,
+      "latency_ms_p99": 91.5,
+      "latency_ms_max": 123.4
+    },
+    {
+      "target_rate": 5000.0,
+      "sent": 75000,
+      "received": 75000,
+      "lost": 0,
+      "delivery_errors": 0,
+      "achieved_rate_tx_s": 4971.6,
+      "latency_ms_p50": 66.2,
+      "latency_ms_p95": 89.3,
+      "latency_ms_p99": 124.8,
+      "latency_ms_max": 263.3
+    },
+    {
+      "target_rate": "burst",
+      "sent": 100000,
+      "received": 100000,
+      "lost": 0,
+      "delivery_errors": 0,
+      "achieved_rate_tx_s": 22325.6,
+      "latency_ms_p50": 885.3,
+      "latency_ms_p95": 1450.9,
+      "latency_ms_p99": 1501.3,
+      "latency_ms_max": 1549.9
+    }
+  ]
+}

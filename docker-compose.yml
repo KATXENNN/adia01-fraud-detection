@@ -1,4 +1,3 @@
-﻿
 name: adia01
 
 services:
@@ -118,8 +117,24 @@ services:
     volumes:
       - mlflow_db:/mlflow-db
 
-  # --- ├Ç AJOUTER PAR LES AUTRES MEMBRES ---
-  # dashboard: (Fatimazahra)
+  # Rejeu du flux dans Docker (profil optionnel, ne démarre pas avec `up`) :
+  #   docker compose --profile replay run --rm producer --rate 200 --inject-fraud-every 500
+  producer:
+    image: adia01-producer
+    build:
+      context: .
+      dockerfile: producer/Dockerfile
+    container_name: producer
+    profiles: ["replay"]
+    depends_on:
+      redpanda-init:
+        condition: service_completed_successfully
+    volumes:
+      - ./data:/app/data
+    restart: "no"
+
+  # --- À AJOUTER PAR LES AUTRES MEMBRES ---
+  # dashboard: (Fatimazahra) lit s3a://gold/* et le topic fraud.alerts
 
 networks:
   default:
