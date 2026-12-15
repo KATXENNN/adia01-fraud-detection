@@ -1,0 +1,9 @@
+# Dépendances du modèle de scoring (Youssef), à installer EN PLUS de requirements.txt :
+#   pip install -r requirements.txt -r ml/requirements-scoring.txt
+# Compatibles avec numpy 1.26.4, pandas 2.2.2, scikit-learn 1.5.0 (Python 3.11).
+xgboost==2.1.4
+lightgbm==4.5.0
+shap==0.46.0
+# Spark local (mêmes versions que spark/Dockerfile) ; nécessite Java 17
+pyspark==3.5.1
+delta-spark==3.2.0
