@@ -51,6 +51,8 @@ def get_spark(app_name: str = "scoring-youssef", memory: str = "8g") -> SparkSes
     """Spark local avec Delta, fuseau UTC, 8 Go (machine : 36 Go, 12 cœurs)."""
     builder = (SparkSession.builder.master("local[*]").appName(app_name)
                .config("spark.driver.memory", memory)
+               # toPandas() de la table des features (~1,2 Go) dépasse la limite par défaut (1 Go)
+               .config("spark.driver.maxResultSize", "4g")
                .config("spark.sql.session.timeZone", "UTC")
                .config("spark.driver.extraJavaOptions", "-Duser.timezone=UTC")
                .config("spark.sql.shuffle.partitions", "24")
