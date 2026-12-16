@@ -1,0 +1,18 @@
+{
+ "xgboost_2_1_4_venv_projet": {
+  "lignes_val": 954393,
+  "lignes_comparees": 954393,
+  "type_colonne": "float64",
+  "ecart_max": 0.0,
+  "changements_de_niveau": 0
+ },
+ "xgboost_3_2_0_venv_temporaire": {
+  "xgboost": "3.2.0",
+  "pyspark": "3.5.1",
+  "lignes": 954393,
+  "type": "float64",
+  "ecart_max": 0.0,
+  "changements_de_niveau": 0,
+  "note": "venv hors dépôt (pyspark 3.5.1, numpy 1.26.4, pandas 3.0.6, pyarrow 15.0.2), copie du dossier ml/handoff/zakariya"
+ }
+}
