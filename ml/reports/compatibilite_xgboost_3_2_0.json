@@ -1,0 +1,17 @@
+{
+ "environnement": "venv temporaire hors dépôt : xgboost 3.2.0, pyspark 3.5.1, numpy 1.26.4, pandas 3.0.6, pyarrow 15.0.2 (le .venv du projet n'a pas changé)",
+ "donnees": "tout val (954 393 lignes), features recalculées par streaming/features.py add_features ; scores attendus = scores du gel",
+ "format_natif_json": {
+  "lignes": 954393,
+  "ecart_max": 0.0,
+  "changements_de_niveau": 0,
+  "check_model_py_sur_sample_50": "OK (écart 0.000e+00, 0 changement de niveau)",
+  "resultat": "OK"
+ },
+ "pipeline_spark_exporte_avec_2_1_4": {
+  "chargement": "ECHEC",
+  "erreur": "AttributeError: 'SparkXGBClassifierModel' object has no attribute 'use_gpu'",
+  "explication": "les métadonnées sauvegardées par xgboost 2.1.4 contiennent le paramètre use_gpu, qui n'existe plus dans xgboost 3.x : PipelineModel.load échoue avant tout calcul de score",
+  "decision": "non réparé ; format recommandé pour le Job 3 : JSON natif (ml/handoff/zakariya)"
+ }
+}

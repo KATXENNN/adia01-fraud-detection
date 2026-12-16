@@ -1,0 +1,83 @@
+{
+ "fraude_detectee": {
+  "is_fraud": 1,
+  "transaction_id": "TX04941553",
+  "score": 0.9900830388069153,
+  "level": "CRITICAL",
+  "model_version": "xgb-paysim-A2-20261216-194846",
+  "top_features": [
+   {
+    "feature": "amount",
+    "value": 2728625.75,
+    "shap_value": 5.918586254119873,
+    "direction": "augmente le risque"
+   },
+   {
+    "feature": "type",
+    "value": "CASH_OUT",
+    "shap_value": 2.725327491760254,
+    "direction": "augmente le risque"
+   },
+   {
+    "feature": "hour_of_day",
+    "value": 13.0,
+    "shap_value": -0.22354324162006378,
+    "direction": "diminue le risque"
+   }
+  ]
+ },
+ "fausse_alerte": {
+  "is_fraud": 0,
+  "transaction_id": "TX05225755",
+  "score": 0.8636226654052734,
+  "level": "SUSPECT",
+  "model_version": "xgb-paysim-A2-20261216-194846",
+  "top_features": [
+   {
+    "feature": "amount",
+    "value": 1075642.375,
+    "shap_value": 3.7773194313049316,
+    "direction": "augmente le risque"
+   },
+   {
+    "feature": "type",
+    "value": "CASH_OUT",
+    "shap_value": 2.188392162322998,
+    "direction": "augmente le risque"
+   },
+   {
+    "feature": "hour_of_day",
+    "value": 9.0,
+    "shap_value": -0.3031690716743469,
+    "direction": "diminue le risque"
+   }
+  ]
+ },
+ "fraude_manquee": {
+  "is_fraud": 1,
+  "transaction_id": "TX04999802",
+  "score": 0.0452970489859581,
+  "level": "OK",
+  "model_version": "xgb-paysim-A2-20261216-194846",
+  "top_features": [
+   {
+    "feature": "type",
+    "value": "TRANSFER",
+    "shap_value": 0.6090418100357056,
+    "direction": "augmente le risque"
+   },
+   {
+    "feature": "amount",
+    "value": 839008.9375,
+    "shap_value": 0.5184614062309265,
+    "direction": "augmente le risque"
+   },
+   {
+    "feature": "hour_of_day",
+    "value": 16.0,
+    "shap_value": -0.35882994532585144,
+    "direction": "diminue le risque"
+   }
+  ]
+ }
+}

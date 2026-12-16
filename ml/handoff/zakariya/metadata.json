@@ -1,0 +1,36 @@
+{
+ "model_version": "xgb-paysim-A2-20261216-194846",
+ "fichier_modele": "xgb-paysim-A2-20261216-194846.json",
+ "format": "XGBoost natif JSON",
+ "features": [
+  "amount",
+  "hour_of_day",
+  "type_PAYMENT",
+  "type_TRANSFER",
+  "type_CASH_OUT",
+  "type_DEBIT",
+  "type_CASH_IN"
+ ],
+ "nombre_arbres": 188,
+ "seuils": {
+  "SUSPECT": 0.645,
+  "CRITICAL": 0.939
+ },
+ "regle_niveau": "CRITICAL si score >= 0.939, SUSPECT si score >= 0.645, sinon OK",
+ "score": "probabilité de fraude = Booster.predict(DMatrix(features dans cet ordre, float32))",
+ "features_calculees_par": "streaming/features.py add_features (amount = colonne Silver amount)",
+ "xgboost_version_export": "2.1.4",
+ "sha256_modele": "cad1ae093ebf2fcb8cf686085215b0a8f9c1e7bd4d74b46162a49aa477e20201",
+ "modele_gele_origine": {
+  "fichier": "models/youssef/candidates/A2_sans_fenetres/tune_xgb_no_balance_no_flag_14.xgb.json",
+  "sha256": "4b4f58246cf5814f2bf1c5b1a0f521202a792c7708970fe8902fc62e27ff45a3",
+  "arbres_dans_le_fichier": 238,
+  "arbres_retenus": 188
+ },
+ "echantillon": {
+  "fichier": "sample_50.parquet",
+  "source": "val (jamais test), sans is_fraud",
+  "lignes": 50,
+  "tolerance_score": 1e-05
+ }
+}

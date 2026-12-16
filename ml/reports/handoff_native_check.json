@@ -1,0 +1,9 @@
+{
+ "lignes_val": 954393,
+ "lignes_silver_jointes": 954393,
+ "arbres": 188,
+ "ecart_max_natif_vs_gel": 0.0,
+ "ecart_max_add_features_vs_gel": 0.0,
+ "changements_de_niveau": 0,
+ "xgboost_version": "2.1.4"
+}

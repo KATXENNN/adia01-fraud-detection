@@ -1,0 +1,68 @@
+{
+ "note": "Explications SHAP des modèles gelés A et B (val uniquement : test n'est jamais chargé).\n\n  python -m ml.src.explain      # figures + résultats + 3 exemples JSON dans ml/reports/\n\nÉCHANTILLON NON REPRÉSENTATIF : toutes les fraudes de val (561) + 5 000 transactions normales tirées au\nhasard (graine 42), soit environ 10 % de fraude contre 0,059 % en réalité. Les importances globales donnent\ndonc plus de poids à ce qui compte pour les fraudes qu'elles n'en auraient sur le flux réel.\n\nLes valeurs SHAP sont en log-odds : valeur de base + somme des SHAP = log-odds du modèle, et\nscore = sigmoïde(log-odds). SHAP décrit le MODÈLE (comment il calcule son score), pas la cause d'une fraude.\n",
+ "graine": 42,
+ "normales_tirees": 5000,
+ "modeles": {
+  "A": {
+   "valeur_base_logodds": -3.816831588745117,
+   "additivite": {
+    "ecart_max_logodds": 8.58306884765625e-06,
+    "ecart_max_score": 6.556510925292969e-07,
+    "ecart_max_apres_regroupement": 1.9073486328125e-06
+   },
+   "importance": {
+    "type": 4.207465648651123,
+    "amount": 0.6886005401611328,
+    "hour_of_day": 0.4477362036705017
+   },
+   "shap_moyen_de_type_par_type": {
+    "CASH_IN": -7.351263999938965,
+    "CASH_OUT": 0.5900697112083435,
+    "DEBIT": -3.9782450199127197,
+    "PAYMENT": -7.716607570648193,
+    "TRANSFER": 1.3021025657653809
+   },
+   "echantillon": {
+    "lignes": 5561,
+    "fraudes": 561,
+    "part_fraude": 0.10088113648624349
+   }
+  },
+  "B": {
+   "valeur_base_logodds": -7.3194804191589355,
+   "additivite": {
+    "ecart_max_logodds": 8.58306884765625e-06,
+    "ecart_max_score": 1.1026859283447266e-06,
+    "ecart_max_apres_regroupement": 1.9073486328125e-06
+   },
+   "importance": {
+    "type": 2.1256535053253174,
+    "amount": 0.5628105401992798,
+    "hour_of_day": 0.4806305766105652,
+    "dest_amount_ratio_24h": 0.351483553647995,
+    "dest_count_24h": 0.1371726393699646,
+    "dest_sum_24h": 0.07197894901037216,
+    "dest_avg_24h": 0.03603126108646393,
+    "dest_avg_1h": 0.010017440654337406,
+    "dest_sum_1h": 0.007826020941138268,
+    "dest_count_1h": 0.0027779440861195326,
+    "orig_count_1h": 0.0,
+    "orig_avg_1h": 0.0,
+    "orig_count_24h": 0.0,
+    "orig_avg_24h": 0.0
+   },
+   "shap_moyen_de_type_par_type": {
+    "CASH_IN": -2.869769811630249,
+    "CASH_OUT": 0.6169869303703308,
+    "DEBIT": -1.7942537069320679,
+    "PAYMENT": -3.905467987060547,
+    "TRANSFER": 0.6746424436569214
+   },
+   "echantillon": {
+    "lignes": 5561,
+    "fraudes": 561,
+    "part_fraude": 0.10088113648624349
+   }
+  }
+ }
+}

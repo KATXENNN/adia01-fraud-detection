@@ -1,0 +1,17 @@
+{
+ "tracking_uri_type": "file",
+ "experience": "scoring-youssef",
+ "modele_enregistre": "fraude-xgb-youssef",
+ "version": 1,
+ "alias": "candidat-deploiement",
+ "model_version": "xgb-paysim-A2-20261216-194846",
+ "runs": {
+  "A": "e14cb1f84f3d46028855f002405a5b40",
+  "B": "fb7836d6cfcf4091a8bbaa9cd55b39c4"
+ },
+ "rechargement_A_sur_val": {
+  "lignes": 954393,
+  "ecart_max": 0.0,
+  "changements_de_niveau": 0
+ }
+}
