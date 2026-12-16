@@ -1,0 +1,13 @@
+{
+ "chemin": "models/youssef/spark/A2_pipeline",
+ "etapes": [
+  "VectorAssembler",
+  "SparkXGBClassifierModel"
+ ],
+ "arbres": 188,
+ "lignes_val": 954393,
+ "lignes_comparees": 954393,
+ "ecart_max": 0.0,
+ "changements_de_niveau": 0,
+ "xgboost_version": "2.1.4"
+}

@@ -1,0 +1,232 @@
+{
+ "cree_le": "2026-12-16T19:48:46Z",
+ "commit": "4998c8ec1ac93c014c846fd726757e74a589fb45",
+ "arbre_propre": true,
+ "regles": {
+  "CRITICAL": "rappel maximal avec précision >= 90% sur val et >= 50 alertes",
+  "SUSPECT": "rappel maximal avec au plus 250 alertes par jour simulé sur val (alertes CRITICAL comprises)",
+  "arrondi": "seuils arrondis à 3 décimales, métriques recalculées aux valeurs arrondies",
+  "alerte": "alerte si score brut >= seuil (même règle que le Job 3)"
+ },
+ "donnees": {
+  "features_path": "data/delta/features",
+  "source_version": 1,
+  "jours_simules_val": 2.265300925925926,
+  "lignes_val": 954393,
+  "fraudes_val": 561,
+  "taux_fraude_val": 0.0005878081670758272
+ },
+ "modeles": {
+  "A": {
+   "dossier": "models/youssef/candidates/A2_sans_fenetres",
+   "essai": "tune_xgb_no_balance_no_flag_14",
+   "kind": "xgb",
+   "features": [
+    "amount",
+    "hour_of_day",
+    "type_PAYMENT",
+    "type_TRANSFER",
+    "type_CASH_OUT",
+    "type_DEBIT",
+    "type_CASH_IN"
+   ],
+   "best_iteration": 188,
+   "sha256": {
+    "models/youssef/candidates/A2_sans_fenetres/meta.json": "408fc0581b6f1ada31057171a7f9b117620ecb14e120a9fb94adfbc24145847c",
+    "models/youssef/candidates/A2_sans_fenetres/tune_xgb_no_balance_no_flag_14.xgb.json": "4b4f58246cf5814f2bf1c5b1a0f521202a792c7708970fe8902fc62e27ff45a3"
+   },
+   "seuils": {
+    "CRITICAL": 0.939,
+    "SUSPECT": 0.645,
+    "equipe_0.5": 0.5,
+    "equipe_0.85": 0.85
+   },
+   "val_auc_pr": 0.3380903140709964,
+   "val": {
+    "CRITICAL": {
+     "seuil": 0.939,
+     "alertes": 142,
+     "alertes_par_jour": 62.684828481213145,
+     "vrais_positifs": 130,
+     "faux_positifs": 12,
+     "fraudes_manquees": 431,
+     "precision": 0.9154929577464789,
+     "rappel": 0.23172905525846701,
+     "f1": 0.36984352773826457,
+     "montant_detecte": 401070836.6250763,
+     "montant_manque": 350812282.8984146,
+     "cout_C100": 350826482.8984146,
+     "cout_C1000": 350954282.8984146,
+     "cout_C10000": 352232282.8984146,
+     "vrais_negatifs": 953820,
+     "taux_faux_positifs": 1.2580831844601564e-05
+    },
+    "SUSPECT": {
+     "seuil": 0.645,
+     "alertes": 482,
+     "alertes_par_jour": 212.77526287285025,
+     "vrais_positifs": 206,
+     "faux_positifs": 276,
+     "fraudes_manquees": 355,
+     "precision": 0.42738589211618255,
+     "rappel": 0.3672014260249554,
+     "f1": 0.39501438159156277,
+     "montant_detecte": 448353020.1937065,
+     "montant_manque": 303530099.3297844,
+     "cout_C100": 303578299.3297844,
+     "cout_C1000": 304012099.3297844,
+     "cout_C10000": 308350099.3297844,
+     "vrais_negatifs": 953556,
+     "taux_faux_positifs": 0.000289359132425836
+    },
+    "equipe_0.5": {
+     "seuil": 0.5,
+     "alertes": 2079,
+     "alertes_par_jour": 917.7588620594516,
+     "vrais_positifs": 230,
+     "faux_positifs": 1849,
+     "fraudes_manquees": 331,
+     "precision": 0.11063011063011063,
+     "rappel": 0.40998217468805703,
+     "f1": 0.17424242424242425,
+     "montant_detecte": 503298374.1312065,
+     "montant_manque": 248584745.3922844,
+     "cout_C100": 248792645.3922844,
+     "cout_C1000": 250663745.3922844,
+     "cout_C10000": 269374745.3922844,
+     "vrais_negatifs": 951983,
+     "taux_faux_positifs": 0.001938496506722358
+    },
+    "equipe_0.85": {
+     "seuil": 0.85,
+     "alertes": 209,
+     "alertes_par_jour": 92.26147290544752,
+     "vrais_positifs": 166,
+     "faux_positifs": 43,
+     "fraudes_manquees": 395,
+     "precision": 0.7942583732057417,
+     "rappel": 0.29590017825311943,
+     "f1": 0.4311688311688312,
+     "montant_detecte": 416758293.2340393,
+     "montant_manque": 335124826.2894516,
+     "cout_C100": 335145726.2894516,
+     "cout_C1000": 335333826.2894516,
+     "cout_C10000": 337214826.2894516,
+     "vrais_negatifs": 953789,
+     "taux_faux_positifs": 4.508131410982228e-05
+    }
+   }
+  },
+  "B": {
+   "dossier": "models/youssef/candidates/B_avec_fenetres",
+   "essai": "tune_xgb_no_balance_windows_02",
+   "kind": "xgb",
+   "features": [
+    "amount",
+    "hour_of_day",
+    "type_PAYMENT",
+    "type_TRANSFER",
+    "type_CASH_OUT",
+    "type_DEBIT",
+    "type_CASH_IN",
+    "dest_count_1h",
+    "dest_sum_1h",
+    "dest_avg_1h",
+    "dest_count_24h",
+    "dest_sum_24h",
+    "dest_avg_24h",
+    "dest_amount_ratio_24h",
+    "orig_count_1h",
+    "orig_avg_1h",
+    "orig_count_24h",
+    "orig_avg_24h"
+   ],
+   "best_iteration": 249,
+   "sha256": {
+    "models/youssef/candidates/B_avec_fenetres/meta.json": "785cc624cba009c6a9be55bd9efa5cc6ef0ba50b719df2c4d945f6e9d5a5eebb",
+    "models/youssef/candidates/B_avec_fenetres/tune_xgb_no_balance_windows_02.xgb.json": "554567f8285de6ccc8d4666f38e24b6e3adf8142be62f1ca4dffc1e80624d0c4"
+   },
+   "seuils": {
+    "CRITICAL": 0.676,
+    "SUSPECT": 0.184,
+    "equipe_0.5": 0.5,
+    "equipe_0.85": 0.85
+   },
+   "val_auc_pr": 0.3534204047865132,
+   "val": {
+    "CRITICAL": {
+     "seuil": 0.676,
+     "alertes": 133,
+     "alertes_par_jour": 58.71184639437569,
+     "vrais_positifs": 122,
+     "faux_positifs": 11,
+     "fraudes_manquees": 439,
+     "precision": 0.9172932330827067,
+     "rappel": 0.21746880570409982,
+     "f1": 0.3515850144092219,
+     "montant_detecte": 385157459.546875,
+     "montant_manque": 366725659.9766159,
+     "cout_C100": 366738959.9766159,
+     "cout_C1000": 366858659.9766159,
+     "cout_C10000": 368055659.9766159,
+     "vrais_negatifs": 953821,
+     "taux_faux_positifs": 1.1532429190884768e-05
+    },
+    "SUSPECT": {
+     "seuil": 0.184,
+     "alertes": 466,
+     "alertes_par_jour": 205.71218360736145,
+     "vrais_positifs": 201,
+     "faux_positifs": 265,
+     "fraudes_manquees": 360,
+     "precision": 0.4313304721030043,
+     "rappel": 0.3582887700534759,
+     "f1": 0.39143135345666985,
+     "montant_detecte": 462451561.2862091,
+     "montant_manque": 289431558.2372818,
+     "cout_C100": 289478158.2372818,
+     "cout_C1000": 289897558.2372818,
+     "cout_C10000": 294091558.2372818,
+     "vrais_negatifs": 953567,
+     "taux_faux_positifs": 0.00027782670323495123
+    },
+    "equipe_0.5": {
+     "seuil": 0.5,
+     "alertes": 162,
+     "alertes_par_jour": 71.51367756307415,
+     "vrais_positifs": 143,
+     "faux_positifs": 19,
+     "fraudes_manquees": 418,
+     "precision": 0.8827160493827161,
+     "rappel": 0.2549019607843137,
+     "f1": 0.3955739972337483,
+     "montant_detecte": 405217634.4194336,
+     "montant_manque": 346665485.1040573,
+     "cout_C100": 346681685.1040573,
+     "cout_C1000": 346827485.1040573,
+     "cout_C10000": 348285485.1040573,
+     "vrais_negatifs": 953813,
+     "taux_faux_positifs": 1.9919650420619145e-05
+    },
+    "equipe_0.85": {
+     "seuil": 0.85,
+     "alertes": 84,
+     "alertes_par_jour": 37.081166143816226,
+     "vrais_positifs": 83,
+     "faux_positifs": 1,
+     "fraudes_manquees": 478,
+     "precision": 0.9880952380952381,
+     "rappel": 0.14795008912655971,
+     "f1": 0.2573643410852713,
+     "montant_detecte": 304244498.5625,
+     "montant_manque": 447638620.9609909,
+     "cout_C100": 447647020.9609909,
+     "cout_C1000": 447722620.9609909,
+     "cout_C10000": 448478620.9609909,
+     "vrais_negatifs": 953831,
+     "taux_faux_positifs": 1.0484026537167972e-06
+    }
+   }
+  }
+ }
+}
