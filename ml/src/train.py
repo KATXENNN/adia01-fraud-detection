@@ -54,9 +54,11 @@ def check_no_test(splits):
 
 
 def load_dataset(spark, splits=ALLOWED_SPLITS, features_path: str = FEATURES_PATH,
-                 ground_truth_path: str = GROUND_TRUTH_PATH):
-    """Features + is_fraud (jointure sur transaction_id) -> pandas. Refuse le test."""
-    check_no_test(splits)
+                 ground_truth_path: str = GROUND_TRUTH_PATH, allow_test: bool = False):
+    """Features + is_fraud (jointure sur transaction_id) -> pandas. Refuse le test, sauf
+    allow_test=True, utilisé UNIQUEMENT par evaluate_test.py après les vérifications du verrou."""
+    if not allow_test:
+        check_no_test(splits)
     feats = (spark.read.format("delta").load(_full_path(features_path))
                   .where(F.col("split").isin(list(splits))))
     cols = [F.col(c).cast("float").alias(c) for c in FEATURE_COLS_ALL]
