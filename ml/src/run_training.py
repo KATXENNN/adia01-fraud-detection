@@ -47,14 +47,16 @@ def sample_for_rehearsal(df, frac: float, seed: int = tr.SEED):
     return df[keep]
 
 
-def model_file(out_dir: Path, name: str, kind: str) -> Path:
-    return out_dir / "runs" / f"{name}.{'xgb.json' if kind == 'xgb' else 'lgb.txt'}"
+def model_file(out_dir: Path, name: str, kind: str, runs_subdir: str = "runs") -> Path:
+    return out_dir / runs_subdir / f"{name}.{'xgb.json' if kind == 'xgb' else 'lgb.txt'}"
 
 
-def run_one(out_dir, name, kind, set_name, params, spw_name, data, context):
+def run_one(out_dir, name, kind, set_name, params, spw_name, data, context,
+            runs_subdir: str = "runs", train_kwargs=None):
     """Entraîne un modèle sur fit, le juge sur tune, l'enregistre (fichier + MLflow + json).
-    Si runs/<nom>.json existe déjà, l'essai est sauté (reprise après un arrêt)."""
-    record_path = out_dir / "runs" / f"{name}.json"
+    Si <runs_subdir>/<nom>.json existe déjà, l'essai est sauté (reprise après un arrêt).
+    train_kwargs : options de l'entraînement (ex. max_trees, early_stop)."""
+    record_path = out_dir / runs_subdir / f"{name}.json"
     if record_path.exists():
         return json.loads(record_path.read_text())
     cols = FEATURE_SETS[set_name]
@@ -62,20 +64,21 @@ def run_one(out_dir, name, kind, set_name, params, spw_name, data, context):
     X_tune, y_tune = tr.to_matrix(data["tune"], cols)
     t0 = time.time()
     trainer = tr.train_xgb if kind == "xgb" else tr.train_lgb
-    model, n_trees = trainer(X_fit, y_fit, X_tune, y_tune, params)
+    model, n_trees = trainer(X_fit, y_fit, X_tune, y_tune, params, **(train_kwargs or {}))
     seconds = time.time() - t0
     tune_ap = tr.auc_pr(y_tune, tr.predict(kind, model, X_tune, n_trees))
     if kind == "xgb":
-        model.save_model(model_file(out_dir, name, kind))
+        model.save_model(model_file(out_dir, name, kind, runs_subdir))
     else:
-        model.booster_.save_model(str(model_file(out_dir, name, kind)))
+        model.booster_.save_model(str(model_file(out_dir, name, kind, runs_subdir)))
 
     record = {"name": name, "kind": kind, "feature_set": set_name, "features": cols,
               "params": params, "spw_name": spw_name, "best_iteration": int(n_trees),
-              "tune_auc_pr": tune_ap, "fit_seconds": round(seconds, 1), **context}
+              "tune_auc_pr": tune_ap, "fit_seconds": round(seconds, 1), "runs_subdir": runs_subdir,
+              "train_kwargs": train_kwargs or {}, **context}
     with mlflow.start_run(run_name=name):
         mlflow.log_params({"kind": kind, "feature_set": set_name, "n_features": len(cols),
-                           "spw_name": spw_name, **{k: round(v, 6) if isinstance(v, float) else v
+                           "spw_name": spw_name, **(train_kwargs or {}), **{k: round(v, 6) if isinstance(v, float) else v
                                                     for k, v in params.items()}, **context})
         mlflow.log_dict({"features": cols}, "features.json")
         mlflow.log_metrics({"tune_auc_pr": tune_ap, "best_iteration": n_trees,
@@ -88,7 +91,7 @@ def run_one(out_dir, name, kind, set_name, params, spw_name, data, context):
 
 
 def load_model(out_dir, record):
-    path = model_file(out_dir, record["name"], record["kind"])
+    path = model_file(out_dir, record["name"], record["kind"], record.get("runs_subdir", "runs"))
     if record["kind"] == "xgb":
         m = xgb.XGBClassifier()
         m.load_model(path)
@@ -189,7 +192,7 @@ def main():
         rec = best[name]
         dest = out_dir / "candidates" / label
         dest.mkdir(parents=True, exist_ok=True)
-        src = model_file(out_dir, rec["name"], rec["kind"])
+        src = model_file(out_dir, rec["name"], rec["kind"], rec.get("runs_subdir", "runs"))
         shutil.copy(src, dest / src.name)
         (dest / "meta.json").write_text(json.dumps({**rec, "val_auc_pr": val_ap[name]}, indent=1))
         with mlflow.start_run(run_name=f"candidat_{label}"):

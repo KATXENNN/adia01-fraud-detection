@@ -76,3 +76,19 @@ def tuned_table(results):
                      "params": {k: round(v, 4) if isinstance(v, float) else v for k, v in p.items()},
                      "au_bord": r["bords"]})
     return pd.DataFrame(rows).set_index("modele")
+
+
+def score_summary(scores, y=None):
+    """Forme des scores : min, médiane, 99e et 99,9e centiles, max, nombre de valeurs distinctes,
+    et nombre de transactions qui atteignent 0,5 et 0,85 (seuils actuels du Job 3).
+    Si y (is_fraud) est fourni : nombre de vraies fraudes parmi elles."""
+    s = np.asarray(scores, dtype=float)
+    out = {"min": float(s.min()), "mediane": float(np.median(s)),
+           "p99": float(np.quantile(s, 0.99)), "p99_9": float(np.quantile(s, 0.999)),
+           "max": float(s.max()), "valeurs_distinctes": int(len(np.unique(s))),
+           "n_ge_0_5": int((s >= 0.5).sum()), "n_ge_0_85": int((s >= 0.85).sum())}
+    if y is not None:
+        y = np.asarray(y)
+        out["fraudes_ge_0_5"] = int(y[s >= 0.5].sum())
+        out["fraudes_ge_0_85"] = int(y[s >= 0.85].sum())
+    return out

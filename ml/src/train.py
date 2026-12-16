@@ -36,6 +36,11 @@ SEARCH_SPACE = {
     "lgb": {"num_leaves": ("choice", [15, 31, 63, 127]), "learning_rate": ("log", 0.02, 0.3),
             "min_child_samples": ("choice", [20, 50, 100, 500]), "subsample": ("float", 0.6, 1.0),
             "colsample_bytree": ("float", 0.5, 1.0), "reg_lambda": ("log", 0.1, 10.0)},
+    # recherche complémentaire (candidat A) : arbres moins profonds, apprentissage plus lent,
+    # régularisation plus forte -> plus d'arbres et des scores moins grossiers
+    "xgb_v2": {"max_depth": ("int", 2, 6), "learning_rate": ("log", 0.01, 0.1),
+               "min_child_weight": ("log", 1.0, 500.0), "subsample": ("float", 0.6, 1.0),
+               "colsample_bytree": ("float", 0.6, 1.0), "reg_lambda": ("log", 0.1, 50.0)},
 }
 
 
@@ -89,10 +94,11 @@ def spw_options(y_fit):
 
 # ---------- modèles ----------
 
-def train_xgb(X_fit, y_fit, X_tune, y_tune, params=None, seed: int = SEED):
+def train_xgb(X_fit, y_fit, X_tune, y_tune, params=None, seed: int = SEED,
+              max_trees: int = MAX_TREES, early_stop: int = EARLY_STOP):
     """XGBoost, arrêt précoce sur l'AUC-PR de tune. Renvoie (modèle, nb d'arbres retenus)."""
-    model = xgb.XGBClassifier(n_estimators=MAX_TREES, tree_method="hist", eval_metric="aucpr",
-                              early_stopping_rounds=EARLY_STOP, random_state=seed,
+    model = xgb.XGBClassifier(n_estimators=max_trees, tree_method="hist", eval_metric="aucpr",
+                              early_stopping_rounds=early_stop, random_state=seed,
                               n_jobs=N_THREADS, **(params or {}))
     model.fit(X_fit, y_fit, eval_set=[(X_tune, y_tune)], verbose=False)
     return model, model.best_iteration + 1          # best_iteration commence à 0
@@ -136,25 +142,26 @@ def _draw(rng, spec):
     return spec[1][int(rng.integers(len(spec[1])))]
 
 
-def make_trials(kind: str, n: int, spw: dict, seed: int = SEED):
-    """n jeux d'hyperparamètres tirés au hasard (graine fixe). Les mêmes essais servent aux deux
-    jeux de features, pour une comparaison équitable."""
+def make_trials(space: str, n: int, spw: dict, seed: int = SEED):
+    """n jeux d'hyperparamètres tirés au hasard (graine fixe) dans SEARCH_SPACE[space].
+    spw = valeurs possibles de scale_pos_weight (une seule valeur = fixée).
+    Les mêmes essais servent aux deux jeux de features, pour une comparaison équitable."""
     rng = np.random.default_rng(seed)
     trials = []
     for _ in range(n):
-        p = {name: _draw(rng, spec) for name, spec in SEARCH_SPACE[kind].items()}
-        spw_name = ["1", "sqrt", "ratio"][int(rng.integers(3))]
+        p = {name: _draw(rng, spec) for name, spec in SEARCH_SPACE[space].items()}
+        spw_name = list(spw)[int(rng.integers(len(spw)))]
         p["scale_pos_weight"] = spw[spw_name]
-        if kind == "lgb":
+        if space.startswith("lgb"):
             p["subsample_freq"] = 1                  # sinon subsample est ignoré par LightGBM
         trials.append((spw_name, p))
     return trials
 
 
-def edge_flags(kind: str, params: dict):
+def edge_flags(space: str, params: dict):
     """Paramètres choisis au bord de leur plage (5 % de la largeur, en échelle log si besoin)."""
     flags = []
-    for name, spec in SEARCH_SPACE[kind].items():
+    for name, spec in SEARCH_SPACE[space].items():
         v = params[name]
         if spec[0] == "choice":
             if v in (spec[1][0], spec[1][-1]):
@@ -166,3 +173,17 @@ def edge_flags(kind: str, params: dict):
         if (v - lo) < 0.05 * (hi - lo) or (hi - v) < 0.05 * (hi - lo):
             flags.append(f"{name}={params[name]:.4g} (bord de [{spec[1]}, {spec[2]}])")
     return flags
+
+
+def select_candidate(records, tol: float = 0.01, min_trees: int = 50):
+    """Règle fixée à l'avance, sur tune uniquement : garder les essais à moins de `tol` de la
+    meilleure AUC-PR de tune ET avec au moins `min_trees` arbres, puis prendre le meilleur.
+    Renvoie (choisi ou None, liste des essais retenus)."""
+    best = max(r["tune_auc_pr"] for r in records)
+    ok = [r for r in records if r["tune_auc_pr"] >= best - tol and r["best_iteration"] >= min_trees]
+    return (max(ok, key=lambda r: r["tune_auc_pr"]) if ok else None), ok
+
+
+def tune_curve(model, X, y, max_trees: int):
+    """AUC-PR de tune d'un modèle XGBoost selon le nombre d'arbres utilisés (1 à max_trees)."""
+    return [auc_pr(y, predict("xgb", model, X, n)) for n in range(1, max_trees + 1)]

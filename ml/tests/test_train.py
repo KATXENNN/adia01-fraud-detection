@@ -115,3 +115,44 @@ def test_bootstrap_and_paired_difference():
     assert low <= tr.auc_pr(y, good) <= high
     d = ev.paired_difference(boot["good"], boot["bad"])
     assert d["ic_bas"] > 0 and d["part_a_meilleur"] == 1.0
+
+
+def test_trials_v2_fixed_spw_and_ranges():
+    a = tr.make_trials("xgb_v2", 30, {"1": 1.0})
+    assert a == tr.make_trials("xgb_v2", 30, {"1": 1.0}) and len(a) == 30
+    for spw_name, p in a:
+        assert spw_name == "1" and p["scale_pos_weight"] == 1.0
+        assert 2 <= p["max_depth"] <= 6 and 0.01 <= p["learning_rate"] <= 0.1
+        assert 1 <= p["min_child_weight"] <= 500 and 0.1 <= p["reg_lambda"] <= 50
+        assert 0.6 <= p["subsample"] <= 1 and 0.6 <= p["colsample_bytree"] <= 1
+
+
+def test_train_xgb_respects_tree_options():
+    fit, tune, _ = tr.split_fit_tune(fake_train())
+    Xf, yf = tr.to_matrix(fit, COLS)
+    Xt, yt = tr.to_matrix(tune, COLS)
+    model, n_trees = tr.train_xgb(Xf, yf, Xt, yt, {"learning_rate": 0.3}, max_trees=30, early_stop=5)
+    rounds = len(model.evals_result()["validation_0"]["aucpr"])
+    assert rounds <= 30 and (rounds == 30 or rounds == n_trees + 5)
+
+
+def test_select_candidate_rule():
+    recs = [{"name": "a", "tune_auc_pr": 0.40, "best_iteration": 2},      # meilleur mais 2 arbres
+            {"name": "b", "tune_auc_pr": 0.395, "best_iteration": 120},   # dans la tolérance
+            {"name": "c", "tune_auc_pr": 0.392, "best_iteration": 300},   # dans la tolérance, moins bon
+            {"name": "d", "tune_auc_pr": 0.38, "best_iteration": 800}]    # hors tolérance
+    chosen, ok = tr.select_candidate(recs, tol=0.01, min_trees=50)
+    assert chosen["name"] == "b" and [r["name"] for r in ok] == ["b", "c"]
+    chosen, ok = tr.select_candidate(recs[:1] + recs[3:], tol=0.01, min_trees=50)
+    assert chosen is None and ok == []
+
+
+def test_score_summary():
+    s = ev.score_summary(np.array([0.1, 0.1, 0.5, 0.9]))
+    assert s["valeurs_distinctes"] == 3 and s["n_ge_0_5"] == 2 and s["n_ge_0_85"] == 1
+    assert s["min"] == 0.1 and s["max"] == 0.9 and s["mediane"] == 0.3
+
+
+def test_score_summary_counts_frauds():
+    s = ev.score_summary(np.array([0.1, 0.6, 0.9, 0.95]), y=np.array([1, 0, 1, 0]))
+    assert s["fraudes_ge_0_5"] == 1 and s["fraudes_ge_0_85"] == 1
