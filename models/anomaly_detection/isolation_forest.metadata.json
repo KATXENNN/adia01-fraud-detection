@@ -1,0 +1,27 @@
+{
+  "model_type": "IsolationForest",
+  "trained_at": "2026-12-06T17:40:45Z",
+  "n_train_samples": 100000,
+  "n_features": 16,
+  "feature_cols": [
+    "amount",
+    "oldbalance_orig",
+    "newbalance_orig",
+    "oldbalance_dest",
+    "newbalance_dest",
+    "error_balance_orig",
+    "error_balance_dest",
+    "hour_of_day",
+    "is_flagged_fraud",
+    "orig_emptied",
+    "dest_was_empty",
+    "type_PAYMENT",
+    "type_TRANSFER",
+    "type_CASH_OUT",
+    "type_DEBIT",
+    "type_CASH_IN"
+  ],
+  "contamination": 0.01,
+  "n_estimators": 150,
+  "random_state": 42
+}

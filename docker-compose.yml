@@ -92,6 +92,8 @@ services:
     volumes:
       - ./streaming:/app/streaming
       - ./common:/app/common
+      - ./kpi:/app/kpi
+      - ./ml:/app/ml
       - ivy_cache:/root/.ivy2
       - ./data:/app/data
     working_dir: /app
@@ -133,8 +135,48 @@ services:
       - ./data:/app/data
     restart: "no"
 
-  # --- À AJOUTER PAR LES AUTRES MEMBRES ---
-  # dashboard: (Fatimazahra) lit s3a://gold/* et le topic fraud.alerts
+  # --- Services de Fatimazahra (Consumer d'alertes + Dashboard NEXORA) ---
+  alert-consumer:
+    image: adia01-dashboard
+    build:
+      context: .
+      dockerfile: dashboard/Dockerfile
+    container_name: alert-consumer
+    depends_on:
+      redpanda:
+        condition: service_healthy
+    environment:
+      KAFKA_BOOTSTRAP: redpanda:9092
+      ALERTS_DB_PATH: /app/data/alerts/fraud_alerts.db
+    volumes:
+      - ./data:/app/data
+    command: python -m alerts.consumer
+    restart: unless-stopped
+
+  dashboard:
+    image: adia01-dashboard
+    build:
+      context: .
+      dockerfile: dashboard/Dockerfile
+    container_name: dashboard
+    depends_on:
+      - minio
+      - redpanda
+    environment:
+      KAFKA_BOOTSTRAP: redpanda:9092
+      S3_ENDPOINT: http://minio:9000
+      MINIO_ENDPOINT: http://minio:9000
+      MLFLOW_TRACKING_URI: http://mlflow:5000
+      AWS_ACCESS_KEY_ID: minioadmin
+      AWS_SECRET_ACCESS_KEY: minioadmin
+      ALERTS_DB_PATH: /app/data/alerts/fraud_alerts.db
+    ports:
+      - "${DASHBOARD_PORT:-8502}:8501"
+    volumes:
+      - ./data:/app/data
+      - ./models:/app/models
+      - ./ml:/app/ml:ro
+    restart: unless-stopped
 
 networks:
   default:
