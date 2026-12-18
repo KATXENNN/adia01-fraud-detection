@@ -173,7 +173,7 @@ def compute_kpi_deltas(series_df: pd.DataFrame) -> dict[str, dict[str, Any]]:
     return deltas
 
 
-@st.cache_data(ttl=3, show_spinner=False)
+@st.cache_data(ttl=20, show_spinner=False)
 def load_gold_data(suffix: str = "") -> dict[str, Any]:
     """Load Gold Delta tables from MinIO with adaptive multi-point time series & deltas."""
     fetched_at = datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M:%S UTC")
@@ -253,7 +253,7 @@ def load_gold_data(suffix: str = "") -> dict[str, Any]:
     }
 
 
-@st.cache_data(ttl=2, show_spinner=False)
+@st.cache_data(ttl=15, show_spinner=False)
 def load_alerts_data(
     limit: int = 1000,
     alert_level: str = "ALL",
@@ -284,7 +284,7 @@ def load_alerts_data(
     }
 
 
-@st.cache_data(ttl=10, show_spinner=False)
+@st.cache_data(ttl=60, show_spinner=False)
 def load_anomaly_data() -> dict[str, Any]:
     """Load real Isolation Forest training metrics, test summary, and scored anomalies."""
     metrics = (
@@ -309,7 +309,7 @@ def load_anomaly_data() -> dict[str, Any]:
     }
 
 
-@st.cache_data(ttl=10, show_spinner=False)
+@st.cache_data(ttl=60, show_spinner=False)
 def load_drift_data() -> dict[str, Any]:
     """Load real Evidently Data Drift JSON summary and HTML report."""
     summary = (
@@ -328,7 +328,7 @@ def load_drift_data() -> dict[str, Any]:
     }
 
 
-@st.cache_data(ttl=5, show_spinner=False)
+@st.cache_data(ttl=30, show_spinner=False)
 def load_model_performance(
     suffix: str = "",
     label_delay_hours: float = DEFAULT_LABEL_DELAY_HOURS,
@@ -445,7 +445,7 @@ def load_model_performance(
     }
 
 
-@st.cache_data(ttl=5, show_spinner=False)
+@st.cache_data(ttl=30, show_spinner=False)
 def load_shap_data(suffix: str = "") -> dict[str, Any]:
     """Load Task B2 SHAP data reusing Youssef's real outputs + live Kafka/Gold SHAP payloads.
 
@@ -542,16 +542,17 @@ def load_shap_data(suffix: str = "") -> dict[str, Any]:
     }
 
 
-def _tcp_probe(host: str, port: int, timeout: float = 1.5) -> tuple[bool, float]:
+def _tcp_probe(host: str, port: int, timeout: float = 0.35) -> tuple[bool, float]:
+    target_host = "127.0.0.1" if host == "localhost" else host
     t0 = time.perf_counter()
     try:
-        with socket.create_connection((host, port), timeout=timeout):
+        with socket.create_connection((target_host, port), timeout=timeout):
             return True, round((time.perf_counter() - t0) * 1000.0, 1)
     except OSError:
         return False, round((time.perf_counter() - t0) * 1000.0, 1)
 
 
-@st.cache_data(ttl=5, show_spinner=False)
+@st.cache_data(ttl=20, show_spinner=False)
 def check_services_health(suffix: str = "") -> dict[str, dict[str, Any]]:
     """Probe real health of Kafka/Redpanda, MinIO, Spark/Delta Lake, MLflow, and Alert Consumer."""
     results: dict[str, dict[str, Any]] = {}
@@ -599,46 +600,60 @@ def check_services_health(suffix: str = "") -> dict[str, dict[str, Any]]:
             "topics": {},
         }
 
-    # 2. MinIO (S3) — real boto3 list_buckets + required buckets check
+    # 2. MinIO (S3) — fast TCP pre-check before boto3 list_buckets
     s3_ep = os.getenv("S3_ENDPOINT") or os.getenv("MINIO_ENDPOINT") or S3_ENDPOINT
+    from urllib.parse import urlparse
+
+    s3_parsed = urlparse(s3_ep)
+    s3_tcp_ok, _ = _tcp_probe(s3_parsed.hostname or "127.0.0.1", s3_parsed.port or 9000)
     t0 = time.perf_counter()
     required_buckets = {"bronze", "silver", "gold", "checkpoints", "mlflow"}
-    try:
-        import boto3
-        from botocore.config import Config
-
-        s3 = boto3.client(
-            "s3",
-            endpoint_url=s3_ep,
-            aws_access_key_id=os.getenv("AWS_ACCESS_KEY_ID", AWS_ACCESS_KEY_ID),
-            aws_secret_access_key=os.getenv("AWS_SECRET_ACCESS_KEY", AWS_SECRET_ACCESS_KEY),
-            region_name="us-east-1",
-            config=Config(connect_timeout=1.5, read_timeout=2.0, retries={"max_attempts": 1}),
-        )
-        buckets = sorted(b["Name"] for b in s3.list_buckets().get("Buckets", []))
-        m_ms = round((time.perf_counter() - t0) * 1000.0, 1)
-        missing = sorted(required_buckets - set(buckets))
-        results["minio"] = {
-            "name": "MinIO S3 Lakehouse",
-            "status": "ONLINE" if not missing else "STANDBY",
-            "latency_ms": m_ms,
-            "endpoint": s3_ep,
-            "detail": (
-                f"5/5 buckets ready ({', '.join(buckets[:5])})"
-                if not missing
-                else f"Missing buckets: {', '.join(missing)}"
-            ),
-            "buckets": buckets,
-        }
-    except Exception as exc:
+    if not s3_tcp_ok:
         results["minio"] = {
             "name": "MinIO S3 Lakehouse",
             "status": "OFFLINE",
             "latency_ms": None,
             "endpoint": s3_ep,
-            "detail": f"Unreachable ({type(exc).__name__})",
+            "detail": "Port unreachable (start MinIO via `docker compose up -d`)",
             "buckets": [],
         }
+    else:
+        try:
+            import boto3
+            from botocore.config import Config
+
+            s3 = boto3.client(
+                "s3",
+                endpoint_url=s3_ep,
+                aws_access_key_id=os.getenv("AWS_ACCESS_KEY_ID", AWS_ACCESS_KEY_ID),
+                aws_secret_access_key=os.getenv("AWS_SECRET_ACCESS_KEY", AWS_SECRET_ACCESS_KEY),
+                region_name="us-east-1",
+                config=Config(connect_timeout=1.0, read_timeout=1.5, retries={"max_attempts": 1}),
+            )
+            buckets = sorted(b["Name"] for b in s3.list_buckets().get("Buckets", []))
+            m_ms = round((time.perf_counter() - t0) * 1000.0, 1)
+            missing = sorted(required_buckets - set(buckets))
+            results["minio"] = {
+                "name": "MinIO S3 Lakehouse",
+                "status": "ONLINE" if not missing else "STANDBY",
+                "latency_ms": m_ms,
+                "endpoint": s3_ep,
+                "detail": (
+                    f"5/5 buckets ready ({', '.join(buckets[:5])})"
+                    if not missing
+                    else f"Missing buckets: {', '.join(missing)}"
+                ),
+                "buckets": buckets,
+            }
+        except Exception as exc:
+            results["minio"] = {
+                "name": "MinIO S3 Lakehouse",
+                "status": "OFFLINE",
+                "latency_ms": None,
+                "endpoint": s3_ep,
+                "detail": f"Unreachable ({type(exc).__name__})",
+                "buckets": [],
+            }
 
     # 3. Spark / Delta Lakehouse — real Delta counts + latest scored_at + model_version
     gold = load_gold_data(suffix=suffix)
@@ -674,42 +689,53 @@ def check_services_health(suffix: str = "") -> dict[str, dict[str, Any]]:
         "latest_model": latest_model,
     }
 
-    # 4. MLflow Tracking Server — real /health + experiment count
+    # 4. MLflow Tracking Server — fast TCP pre-check + /health + experiment count
     mlflow_uri = os.getenv("MLFLOW_TRACKING_URI", MLFLOW_TRACKING_URI)
     if mlflow_uri == "http://localhost:5000" and "minio:" in s3_ep:
         mlflow_uri = "http://mlflow:5000"
-    t0 = time.perf_counter()
-    try:
-        with urllib.request.urlopen(mlflow_uri.rstrip("/") + "/health", timeout=2) as resp:
-            ok = resp.status == 200
-            ml_ms = round((time.perf_counter() - t0) * 1000.0, 1)
-        exp_info = "Tracking server /health OK"
-        if ok:
-            try:
-                req = urllib.request.Request(
-                    mlflow_uri.rstrip("/") + "/api/2.0/mlflow/experiments/search?max_results=20"
-                )
-                with urllib.request.urlopen(req, timeout=2) as er:
-                    payload = json.loads(er.read().decode("utf-8"))
-                    n_exp = len(payload.get("experiments", []))
-                    exp_info = f"Healthy · {n_exp} experiment(s) tracked"
-            except Exception:
-                pass
-        results["mlflow"] = {
-            "name": "MLflow Registry",
-            "status": "ONLINE" if ok else "STANDBY",
-            "latency_ms": ml_ms,
-            "endpoint": mlflow_uri,
-            "detail": exp_info,
-        }
-    except Exception as exc:
+    ml_parsed = urlparse(mlflow_uri)
+    ml_tcp_ok, _ = _tcp_probe(ml_parsed.hostname or "127.0.0.1", ml_parsed.port or 5000)
+    if not ml_tcp_ok:
         results["mlflow"] = {
             "name": "MLflow Registry",
             "status": "OFFLINE",
             "latency_ms": None,
             "endpoint": mlflow_uri,
-            "detail": f"Unreachable ({type(exc).__name__})",
+            "detail": "Port unreachable (start MLflow via `docker compose up -d`)",
         }
+    else:
+        t0 = time.perf_counter()
+        try:
+            with urllib.request.urlopen(mlflow_uri.rstrip("/") + "/health", timeout=1.5) as resp:
+                ok = resp.status == 200
+                ml_ms = round((time.perf_counter() - t0) * 1000.0, 1)
+            exp_info = "Tracking server /health OK"
+            if ok:
+                try:
+                    req = urllib.request.Request(
+                        mlflow_uri.rstrip("/") + "/api/2.0/mlflow/experiments/search?max_results=20"
+                    )
+                    with urllib.request.urlopen(req, timeout=1.5) as er:
+                        payload = json.loads(er.read().decode("utf-8"))
+                        n_exp = len(payload.get("experiments", []))
+                        exp_info = f"Healthy · {n_exp} experiment(s) tracked"
+                except Exception:
+                    pass
+            results["mlflow"] = {
+                "name": "MLflow Registry",
+                "status": "ONLINE" if ok else "STANDBY",
+                "latency_ms": ml_ms,
+                "endpoint": mlflow_uri,
+                "detail": exp_info,
+            }
+        except Exception as exc:
+            results["mlflow"] = {
+                "name": "MLflow Registry",
+                "status": "OFFLINE",
+                "latency_ms": None,
+                "endpoint": mlflow_uri,
+                "detail": f"Unreachable ({type(exc).__name__})",
+            }
 
     # 5. Alert Consumer (SQLite WAL)
     alerts = load_alerts_data(limit=5)

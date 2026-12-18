@@ -38,14 +38,33 @@ def get_storage_options() -> dict[str, str]:
     }
 
 
+def _s3_port_open(endpoint_url: str, timeout: float = 0.35) -> bool:
+    """Sub-millisecond TCP check on MinIO endpoint (avoids Windows IPv6 localhost stalls)."""
+    import socket
+    from urllib.parse import urlparse
+
+    parsed = urlparse(endpoint_url)
+    host = parsed.hostname or "127.0.0.1"
+    if host == "localhost":
+        host = "127.0.0.1"
+    port = parsed.port or (443 if parsed.scheme == "https" else 9000)
+    try:
+        with socket.create_connection((host, port), timeout=timeout):
+            return True
+    except OSError:
+        return False
+
+
 def _delta_log_exists(s3_uri: str) -> bool:
-    """Fast check (<2s) whether a Delta table's `_delta_log/` exists in MinIO before invoking deltalake."""
+    """Fast check whether a Delta table's `_delta_log/` exists in MinIO before invoking deltalake."""
     cleaned = s3_uri.replace("s3a://", "").replace("s3://", "").strip("/")
     bucket, _, prefix = cleaned.partition("/")
     if not bucket:
         return False
     log_prefix = f"{prefix.rstrip('/')}/_delta_log/" if prefix else "_delta_log/"
     opts = get_storage_options()
+    if not _s3_port_open(opts["AWS_ENDPOINT_URL"]):
+        return False
     try:
         import boto3
         from botocore.config import Config
@@ -56,12 +75,58 @@ def _delta_log_exists(s3_uri: str) -> bool:
             aws_access_key_id=opts["AWS_ACCESS_KEY_ID"],
             aws_secret_access_key=opts["AWS_SECRET_ACCESS_KEY"],
             region_name=opts["AWS_REGION"],
-            config=Config(connect_timeout=1.5, read_timeout=2.0, retries={"max_attempts": 1}),
+            config=Config(connect_timeout=1.0, read_timeout=1.5, retries={"max_attempts": 1}),
         )
         resp = s3.list_objects_v2(Bucket=bucket, Prefix=log_prefix, MaxKeys=1)
         return resp.get("KeyCount", 0) > 0
     except Exception:
         return False
+
+
+def _read_active_delta_parquets(dt, storage_options: dict[str, str]) -> pd.DataFrame:
+    """Fallback reader using DeltaTable.file_uris() (ACID active files) + boto3/pandas.
+
+    Works around a known `deltalake>=1.0` + `pyarrow==15.0.2` bug on Hive-partitioned
+    Delta tables (`TypeError: field() takes at least 2 positional arguments`).
+    """
+    import io
+    from urllib.parse import unquote
+
+    import boto3
+    from botocore.config import Config
+
+    uris = dt.file_uris()
+    if not uris:
+        return pd.DataFrame()
+
+    s3 = boto3.client(
+        "s3",
+        endpoint_url=storage_options["AWS_ENDPOINT_URL"],
+        aws_access_key_id=storage_options["AWS_ACCESS_KEY_ID"],
+        aws_secret_access_key=storage_options["AWS_SECRET_ACCESS_KEY"],
+        region_name=storage_options["AWS_REGION"],
+        config=Config(connect_timeout=1.5, read_timeout=5.0, retries={"max_attempts": 1}),
+    )
+
+    frames: list[pd.DataFrame] = []
+    for uri in uris:
+        cleaned = uri.replace("s3a://", "").replace("s3://", "")
+        bucket, _, key = cleaned.partition("/")
+        if not bucket or not key:
+            continue
+        body = s3.get_object(Bucket=bucket, Key=key)["Body"].read()
+        part_df = pd.read_parquet(io.BytesIO(body))
+        # Restore Hive partition columns (e.g. event_date=2026-01-16) if not stored inside parquet
+        for segment in key.split("/")[:-1]:
+            if "=" in segment:
+                col_name, _, col_val = segment.partition("=")
+                if col_name and col_name not in part_df.columns:
+                    part_df[col_name] = unquote(col_val)
+        frames.append(part_df)
+
+    if not frames:
+        return pd.DataFrame()
+    return pd.concat(frames, ignore_index=True)
 
 
 def read_delta_table(s3_uri: str) -> pd.DataFrame:
@@ -72,11 +137,15 @@ def read_delta_table(s3_uri: str) -> pd.DataFrame:
     normalized_uri = s3_uri.replace("s3a://", "s3://")
     if not _delta_log_exists(normalized_uri):
         return pd.DataFrame()
+    opts = get_storage_options()
     try:
         from deltalake import DeltaTable
 
-        dt = DeltaTable(normalized_uri, storage_options=get_storage_options())
-        return dt.to_pandas()
+        dt = DeltaTable(normalized_uri, storage_options=opts)
+        try:
+            return dt.to_pandas()
+        except TypeError:
+            return _read_active_delta_parquets(dt, opts)
     except Exception as exc:
         logger.debug("Delta table %s unavailable: %s", normalized_uri, exc)
         return pd.DataFrame()
@@ -360,6 +429,8 @@ def fetch_gold_kpis(suffix: str = "") -> dict[str, pd.DataFrame]:
         "scored_transactions": pd.DataFrame(),
     }
     opts = get_storage_options()
+    if not _s3_port_open(opts["AWS_ENDPOINT_URL"]):
+        return empty
     try:
         import boto3
         from botocore.config import Config
@@ -370,7 +441,7 @@ def fetch_gold_kpis(suffix: str = "") -> dict[str, pd.DataFrame]:
             aws_access_key_id=opts["AWS_ACCESS_KEY_ID"],
             aws_secret_access_key=opts["AWS_SECRET_ACCESS_KEY"],
             region_name=opts["AWS_REGION"],
-            config=Config(connect_timeout=1.5, read_timeout=2.0, retries={"max_attempts": 1}),
+            config=Config(connect_timeout=1.0, read_timeout=1.5, retries={"max_attempts": 1}),
         )
         s3.list_objects_v2(Bucket="gold", MaxKeys=1)
     except Exception:
